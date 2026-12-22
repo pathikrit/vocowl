@@ -4,41 +4,36 @@ on:
     branches: [master]
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pages: write
-
 concurrency: pages
 
 jobs:
-  publish:
+  build:
     if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/checkout@v7
         with:
-          ref: gh-pages
-          path: site
-      - name: Update the Pages branch
-        working-directory: site
-        env:
-          GH_TOKEN: ${{ github.token }}
+          persist-credentials: false
+      - name: Prepare static site
         run: |
-          mkdir -p old/_dictionary
-          cp ../index.html .
-          cp ../old/_dictionary/words.csv old/_dictionary/
-          touch .nojekyll
-          git add index.html old/_dictionary/words.csv .nojekyll
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m "Publish ${GITHUB_SHA}"
-          git push origin HEAD:gh-pages
+          mkdir -p site/old/_dictionary
+          cp index.html site/
+          cp old/_dictionary/words.csv site/old/_dictionary/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
 
-          # Request a build only if the push didn't trigger one.
-          builds="repos/$GITHUB_REPOSITORY/pages/builds"
-          sleep 10
-          if [ "$(gh api "$builds/latest" --jq .commit)" != "$(git rev-parse HEAD)" ]; then
-            gh api --method POST "$builds"
-          fi
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
