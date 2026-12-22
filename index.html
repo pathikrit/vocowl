@@ -12,7 +12,8 @@
     body { background: #e0ffff }
     #app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
-    button { background: none; border: 0; color: inherit; min-width: 44px; min-height: 44px; touch-action: manipulation }
+    button { background: none; border: 0; color: inherit }
+    button, .list-group-item { min-width: 44px; min-height: 44px; touch-action: manipulation }
     button:focus-visible { outline: 3px solid #007777; outline-offset: 4px }
     main { padding-inline: 7vw }
     h1 { font-size: min(5rem, 10vw, 135vw / var(--letters, 12)); margin: 1vh 0 7vh }
@@ -54,7 +55,7 @@
   <div id="app" v-cloak>
     <header class="navbar py-1 py-lg-3 px-3 px-lg-4">
       <button class="d-flex align-items-center gap-2 fw-semibold" @click="$refs.drawer.showModal()" aria-label="Choose word list">
-        <span class="navbar-toggler-icon"></span>{{ state.list }}</button>
+        <span class="navbar-toggler-icon"></span>{{ list.name }}</button>
       <button @click="$refs.help.showModal()" aria-label="How to play"><span class="border border-dark border-2 rounded-circle fs-5 fw-bold px-2">?</span></button>
     </header>
     <main v-if="card.word" class="quiz overflow-auto text-center font-monospace">
@@ -75,7 +76,7 @@
     </main>
     <main v-else class="overflow-auto text-center font-monospace">
       <h1>Well done!</h1>
-      <p>You've learned every word in {{ state.list }}.</p>
+      <p>You've learned every word in {{ list.name }}.</p>
       <button class="btn btn-dark" @click="$refs.drawer.showModal()">Choose another list</button>
     </main>
     <footer class="text-center small fw-semibold pt-2">
@@ -91,10 +92,10 @@
       <h2>vocowl</h2>
       <p class="mt-4">Choose word list</p>
       <div class="list-group mb-4">
-        <button v-for="(words, name) in lists" class="list-group-item list-group-item-action"
-                :class="{active: name === state.list}" @click="state.list = name; next(); $refs.drawer.close()">
+        <a v-for="({ name, words }, i) in lists" :href="`#${i}`" class="list-group-item list-group-item-action"
+           :class="{active: name === list.name}" @click="$refs.drawer.close()">
           <span class="float-end">{{ words.length.toLocaleString() }}</span>{{ name }}
-        </button>
+        </a>
       </div>
       <p v-for="{ label, color, count } in progress" class="mb-1">
         <span class="badge me-2" :class="color">&nbsp;</span>{{ label }}
@@ -109,6 +110,7 @@
       <p>Tap a choice or press <kbd>2</kbd> or <kbd>3</kbd>. Press <kbd>1</kbd> anytime to see the answer. Tap “Next word” or press any key to move on.</p>
       <p>Reach 3 points to learn a word. Right answers add a point, wrong answers subtract one, and “I don't know” resets it to zero.</p>
       <p>Switch lists at the top left. Progress is shared across lists and saved in this browser.</p>
+      <!-- build-version -->
     </dialog>
   </div>
   <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"
@@ -118,24 +120,22 @@
     const loading = document.querySelector('#loading')
     window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
     const { createApp, reactive, ref, computed } = Vue
-    const names = ['GRE', 'High-frequency GRE', 'SAT I', 'SAT II', 'TOEFL', 'High-frequency TOEFL']
+    const names = ['SAT I', 'GRE', 'SAT II', 'TOEFL', 'High-frequency GRE', 'High-frequency TOEFL', 'All']
     const response = await fetch('dictionary.json').catch(() => null)
     if (!response?.ok) throw Error('Dictionary unavailable')
     const words = await response.json()
-    const lists = Object.fromEntries(names.map(name => [name, words.filter(w => w.lists.includes(name))]))
-    lists.All = words
+    const lists = names.map(name => ({ name, words: name === 'All' ? words : words.filter(w => w.lists.includes(name)) }))
+    const url = VueUse.useBrowserLocation()
+    const list = computed(() => lists.find((_, i) => url.value.hash === `#${i}`) ?? lists[0])
     const byType = Object.groupBy(words, w => w.type)
     const random = items => items[Math.floor(Math.random() * items.length)]
-
     const saved = ref(true)
-    const state = VueUse.useStorage('vocowl', { list: 'All', scores: {} }, undefined, {
+    const state = VueUse.useStorage('vocowl', { scores: {} }, undefined, {
       mergeDefaults: true, listenToStorageChanges: false, onError: () => saved.value = false
     }).value
-    if (!Object.hasOwn(lists, state.list)) state.list = 'All'
     state.scores ??= {}
-
     const progress = computed(() => {
-      const words = lists[state.list]
+      const words = list.value.words
       const groups = Object.groupBy(words, w => state.scores[w.word])
       const [missed, skipped, one, two, learned] = [-1, 0, 1, 2, 3].map(s => groups[s]?.length ?? 0)
       const bar = (label, color, count, points) => ({ label, color, count, percent: 20 * points / words.length })
@@ -156,7 +156,7 @@
     function next() {
       reveal()
       document.querySelector('.quiz')?.scrollTo(0, 0)
-      const entry = random(lists[state.list].filter(w => state.scores[w.word] !== 3))
+      const entry = random(list.value.words.filter(w => state.scores[w.word] !== 3))
       card.word = entry?.word
       if (!entry) return
       const other = random(byType[entry.type].filter(w => w.definition !== entry.definition))
@@ -190,8 +190,8 @@
       else return
       if (key !== 'Tab') e.preventDefault()
     })
-    next()
-    const app = { lists, state, saved, progress, total, card, seconds, choices, answered, correct, reveal, next, choose, reset }
+    Vue.watch(list, next, { immediate: true })
+    const app = { lists, list, saved, progress, total, card, seconds, choices, answered, correct, reveal, next, choose, reset }
     createApp({ setup: () => app }).mount('#app')
     loading.remove()
   </script>

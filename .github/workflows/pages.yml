@@ -19,7 +19,9 @@ jobs:
       - name: Prepare static site
         run: |
           mkdir site
-          cp index.html dictionary.json site/
+          cp dictionary.json site/
+          commit="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
+          sed "s|<!-- build-version -->|<a class='small link-light' href='$commit'>v${GITHUB_SHA:0:7}</a>|" index.html > site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
