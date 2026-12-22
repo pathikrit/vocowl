@@ -51,7 +51,7 @@
           {{ i + 1 }}) {{ choice }}
         </span>
       </button>
-      <button v-if="card.seconds" class="prompt" @click="reveal">[showing choices in {{ card.seconds }} or press any key]</button>
+      <button v-if="seconds" class="prompt" @click="reveal">[showing choices in {{ seconds }} or press any key]</button>
       <div v-if="answered" role="status">
         <div class="mark-answer" :class="correct ? 'text-success' : 'text-danger'">{{ correct ? '✓' : '✗' }}</div>
         <button class="prompt" @click="next">[press any key for next word]</button>
@@ -97,10 +97,11 @@
   </div>
   <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"
           integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/combine/npm/@vueuse/shared@13.9.0/index.iife.min.js,npm/@vueuse/core@13.9.0/index.iife.min.js"></script>
   <script type="module">
     const loading = document.querySelector('#loading')
     window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
-    const { createApp, reactive, ref, computed, watch } = Vue
+    const { createApp, reactive, ref, computed } = Vue
     const names = ['GRE', 'High-frequency GRE', 'SAT I', 'SAT II', 'TOEFL', 'High-frequency TOEFL', 'Sample']
     const response = await fetch('old/_dictionary/words.csv').catch(() => null)
     if (!response?.ok) throw Error('Dictionary unavailable')
@@ -115,15 +116,11 @@
     const random = items => items[Math.floor(Math.random() * items.length)]
 
     const saved = ref(true)
-    let previous
-    try { previous = JSON.parse(localStorage.getItem('vocowl')) }
-    catch { saved.value = false }
-    const list = Object.hasOwn(lists, previous?.list) ? previous.list : 'Sample'
-    const state = reactive({ list, scores: previous?.scores ?? {} })
-    watch(state, () => {
-      try { localStorage.setItem('vocowl', JSON.stringify(state)) }
-      catch { saved.value = false }
-    })
+    const state = VueUse.useStorage('vocowl', { list: 'Sample', scores: {} }, undefined, {
+      mergeDefaults: true, listenToStorageChanges: false, onError: () => saved.value = false
+    }).value
+    if (!Object.hasOwn(lists, state.list)) state.list = 'Sample'
+    state.scores ??= {}
 
     const progress = computed(() => {
       const words = lists[state.list]
@@ -139,12 +136,11 @@
     })
     const total = computed(() => progress.value.reduce((sum, bar) => sum + bar.percent, 0))
 
+    const { remaining: seconds, start, stop: reveal } = VueUse.useCountdown(0)
     const card = reactive({})
-    const choices = computed(() => card.seconds ? [card.choices[0]] : card.choices)
+    const choices = computed(() => seconds.value ? [card.choices[0]] : card.choices)
     const answered = computed(() => card.pick != null)
     const correct = computed(() => card.pick === card.answer)
-    let timer
-    function reveal() { clearInterval(timer); card.seconds = 0 }
     function next() {
       reveal()
       window.scrollTo(0, 0)
@@ -155,8 +151,7 @@
       card.pick = null
       card.answer = Math.random() < .5 ? 1 : 2
       card.choices = ["I don't know...", other.definition].toSpliced(card.answer, 0, entry.definition)
-      card.seconds = 4
-      timer = setInterval(() => { if (--card.seconds === 0) clearInterval(timer) }, 1000)
+      start(4)
     }
     function choose(i) {
       if (answered.value) return
@@ -177,13 +172,13 @@
       if (['Escape', 'Enter'].includes(key) || (key === ' ' && target.closest('button'))) return
       if (answered.value) next()
       else if (key === '1') choose(0)
-      else if (card.seconds) reveal()
+      else if (seconds.value) reveal()
       else if (['2', '3'].includes(key)) choose(Number(key) - 1)
       else return
       if (key !== 'Tab') e.preventDefault()
     })
     next()
-    const app = { lists, state, saved, progress, total, card, choices, answered, correct, reveal, next, choose, reset }
+    const app = { lists, state, saved, progress, total, card, seconds, choices, answered, correct, reveal, next, choose, reset }
     createApp({ setup: () => app }).mount('#app')
     loading.remove()
   </script>
