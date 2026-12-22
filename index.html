@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vocowl</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <style>
+    [v-cloak] { display: none }
+    body, footer { background: #e0ffff; color: #202529 }
+    button { background: none; border: 0; color: inherit }
+    button:focus-visible { outline: 3px solid #007777; outline-offset: 4px }
+    header button { font-weight: 600; display: flex; gap: .7rem; align-items: center; min-height: 44px }
+    header button:hover { color: #007777 }
+    .menu { width: 21px; height: 16px; border-block: 2px solid; display: grid; align-items: center }
+    .menu::after { content: ""; border-top: 2px solid }
+    .help { width: 1.8rem; border: 2px solid; border-radius: 50%; font: bold 1.25rem/1.6rem monospace }
+    main { font-family: var(--bs-font-monospace); text-align: center; padding: 0 clamp(1rem, 9vw - 2rem, 7vw) 7rem }
+    h1 { font-size: min(5rem, 10vw, 135vw / var(--letters, 12)); font-weight: 800; overflow-wrap: anywhere; margin: 1vh 0 7vh }
+    .choice { display: block; text-align: left; font-size: clamp(1.25rem, 3vw, 2.65rem);
+              line-height: 1.25; margin: 3.5vh 0; overflow-wrap: anywhere }
+    .choice:enabled:hover span, .prompt:hover, .picked { background: lightyellow }
+    .right { background: lightgreen; font-weight: bold }
+    .wrong { text-decoration: line-through }
+    .wrong, .muted { color: #667577 }
+    .prompt { margin-top: 3vh; font-size: clamp(.95rem, 1.6vw, 1.3rem) }
+    .mark-answer { font: bold 4rem/1 sans-serif }
+    .progress { background: #263236; height: .85rem; margin-top: .5rem; border-radius: 0 }
+    dialog { width: min(90vw, 27rem); padding: 1.5rem; color: white; background: #293134; border: 0; border-radius: .75rem }
+    dialog::backdrop { background: #101c2080 }
+    #lists { margin: 0; height: 100dvh; max-height: none; width: min(87vw, 21rem); border-radius: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      #lists[open] { transition: translate .25s }
+      @starting-style { #lists[open] { translate: -100% } }
+    }
+  </style>
+</head>
+<body>
+  <p id="loading" class="text-center mt-5">Loading Vocowl…</p>
+  <div id="app" v-cloak>
+    <header class="d-flex justify-content-between p-3 px-md-4">
+      <button @click="$refs.drawer.showModal()" aria-label="Choose word list"><span class="menu"></span>{{ list }}</button>
+      <button @click="$refs.help.showModal()" aria-label="How to play"><span class="help">?</span></button>
+    </header>
+    <main v-if="card">
+      <h1 aria-live="polite" :style="{'--letters': card.word.length}">{{ card.word }}</h1>
+      <button v-for="(choice, i) in choices" class="choice" :disabled="answered" @click="choose(i)">
+        <span :class="feedback(i)">{{ i + 1 }}) {{ choice }}</span>
+      </button>
+      <button v-if="seconds" class="prompt" @click="reveal">[showing choices in {{ seconds }} or press any key]</button>
+      <div v-if="answered" role="status">
+        <div class="mark-answer" :class="correct ? 'text-success' : 'text-danger'">{{ correct ? '✓' : '✗' }}</div>
+        <button class="prompt" @click="next">[press any key for next word]</button>
+      </div>
+    </main>
+    <main v-else>
+      <h1>Well done!</h1>
+      <p>You've learned every word in {{ list }}.</p>
+      <button class="btn btn-dark" @click="$refs.drawer.showModal()">Choose another list</button>
+    </main>
+    <footer class="fixed-bottom text-center small fw-semibold pt-2">
+      <div v-if="!saved">Storage unavailable. Progress will only last this session.</div>
+      {{ progress.total.toFixed(2) }}% complete
+      <div class="progress">
+        <div v-for="(percent, i) in progress.parts" class="progress-bar" :class="colors[i]"
+             :style="{width: percent + '%'}" :title="labels[i] + ' · ' + percent.toFixed(2) + '%'"></div>
+      </div>
+    </footer>
+    <dialog id="lists" ref="drawer" aria-label="Word lists" @click.self="$refs.drawer.close()">
+      <button class="btn-close btn-close-white float-end" aria-label="Close" @click="$refs.drawer.close()"></button>
+      <h2>vocowl</h2>
+      <p class="mt-4">Choose word list</p>
+      <div class="list-group mb-4">
+        <button v-for="(words, name) in lists" class="list-group-item list-group-item-action"
+                :class="{active: name === list}" @click="list = name; next(); $refs.drawer.close()">
+          <span class="float-end">{{ words.length.toLocaleString() }}</span>{{ name }}
+        </button>
+      </div>
+      <p v-for="(label, i) in labels" class="mb-1">
+        <span class="badge me-2" :class="colors[i]">&nbsp;</span>{{ label }}
+        <span class="float-end">{{ progress.counts[i] }}</span>
+      </p>
+      <button class="btn btn-outline-light mt-4" @click="reset">Reset all progress</button>
+    </dialog>
+    <dialog ref="help" aria-label="How to play">
+      <button class="btn-close btn-close-white float-end" aria-label="Close" @click="$refs.help.close()"></button>
+      <h2>How to play</h2>
+      <p>Think of the meaning. Wait four seconds or press a key to reveal two definitions.</p>
+      <p>Click a choice or press <kbd>2</kbd> or <kbd>3</kbd>. Press <kbd>1</kbd> anytime to see the answer. Press any key to move on.</p>
+      <p>Reach 3 points to learn a word. Right answers add a point, wrong answers subtract one, and “I don't know” resets it to zero.</p>
+      <p>Switch lists at the top left. Progress is shared across lists and saved in this browser.</p>
+    </dialog>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"
+          integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous"></script>
+  <script type="module">
+    const loading = document.querySelector('#loading')
+    window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
+    const { createApp, ref, computed, watch } = Vue
+    const names = ['GRE', 'Top 1000 GRE', 'SAT I', 'SAT II', 'TOEFL', 'Top 500 TOEFL', 'Sample']
+    const lists = Object.fromEntries([...names, 'All'].map(name => [name, []]))
+    const response = await fetch('old/_dictionary/words.csv').catch(() => null)
+    if (!response?.ok) throw Error('Dictionary unavailable')
+    for (const line of (await response.text()).trim().split(/\r?\n/)) {
+      const [word, ...fields] = line.split(',')
+      const entry = { word, definition: fields.pop().replaceAll('$', ','), type: fields.pop() }
+      lists.All.push(entry)
+      fields.forEach((flag, i) => { if (flag) lists[names[i]].push(entry) })
+    }
+
+    const byType = Object.groupBy(lists.All, word => word.type)
+    function setup() {
+      const saved = ref(true), scores = ref({}), list = ref('Sample')
+      const card = ref(), answers = ref([]), seconds = ref(0), pick = ref(null)
+      const answered = computed(() => pick.value !== null)
+      const correct = computed(() => answers.value[pick.value] === card.value.definition)
+      const choices = computed(() => seconds.value ? answers.value.slice(0, 1) : answers.value)
+      const labels = ['Incorrect', 'Learning', 'In progress', 'Learned']
+      const colors = ['bg-danger', 'bg-warning', 'bg-primary', 'bg-success']
+      const progress = computed(() => {
+        const counts = [0, 0, 0, 0], parts = [0, 0, 0, 0]
+        const words = lists[list.value]
+        for (const { word } of words) {
+          const score = scores.value[word]
+          if (!Number.isInteger(score)) continue
+          const group = score > 1 ? score : score + 1 // 1 and 2 are both in progress
+          counts[group]++
+          parts[group] += 20 * (score + 2) / words.length
+        }
+        return { counts, parts, total: parts.reduce((a, b) => a + b) }
+      })
+
+      watch([list, scores], () => {
+        try { localStorage.vocowl = JSON.stringify({ list: list.value, scores: scores.value }) }
+        catch { saved.value = false }
+      }, { deep: true })
+      const random = words => words[Math.floor(Math.random() * words.length)]
+      let timer
+      function reveal() { clearInterval(timer); seconds.value = 0 }
+      function next() {
+        reveal()
+        window.scrollTo(0, 0)
+        pick.value = null
+        card.value = random(lists[list.value].filter(w => scores.value[w.word] !== 3))
+        if (!card.value) return
+        const { type, definition } = card.value
+        const other = random(byType[type].filter(w => w.definition !== definition))
+        const pair = [definition, other.definition]
+        answers.value = ["I don't know...", ...(Math.random() < .5 ? pair : pair.reverse())]
+        seconds.value = 4
+        timer = setInterval(() => { if (--seconds.value === 0) clearInterval(timer) }, 1000)
+      }
+      function choose(i) {
+        if (answered.value) return
+        reveal()
+        pick.value = i
+        const word = card.value.word
+        const score = scores.value[word] ?? 0
+        scores.value[word] = i === 0 ? 0 : Math.max(-1, score + (correct.value ? 1 : -1))
+      }
+      function feedback(i) {
+        if (!answered.value) return
+        if (answers.value[i] === card.value.definition) return 'right'
+        return [i ? 'wrong' : 'muted', { picked: i === pick.value }]
+      }
+      function reset() {
+        if (!confirm('Clear your progress across all word lists?')) return
+        scores.value = {}
+        next()
+        document.querySelector('#lists').close()
+      }
+      document.addEventListener('keydown', e => {
+        if (!card.value || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+        if (e.key.length !== 1 && e.key !== 'Enter') return
+        if (e.target.closest('button') && ['Enter', ' '].includes(e.key)) return
+        e.preventDefault()
+        if (answered.value) next()
+        else if (e.key === '1') choose(0)
+        else if (seconds.value) reveal()
+        else if (['2','3'].includes(e.key)) choose(Number(e.key) - 1)
+      })
+      try {
+        const state = JSON.parse(localStorage.vocowl || '{}')
+        if (Object.hasOwn(lists, state.list)) list.value = state.list
+        scores.value = state.scores ?? {}
+      } catch { saved.value = false }
+      next()
+      return { lists, list, card, choices, answered, correct, seconds, labels, colors,
+               saved, progress, reveal, next, choose, feedback, reset }
+    }
+    createApp({ setup }).mount('#app')
+    loading.remove()
+  </script>
+</body>
+</html>
