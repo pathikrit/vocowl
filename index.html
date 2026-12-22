@@ -174,14 +174,13 @@
       }
       document.addEventListener('keydown', e => {
         if (!card.value || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-        const arrow = e.key.startsWith('Arrow') && (seconds.value || answered.value)
-        if (e.key.length !== 1 && e.key !== 'Enter' && !arrow) return
-        if (e.target.closest('button') && ['Enter', ' '].includes(e.key)) return
-        e.preventDefault()
+        if (['Escape', 'Enter'].includes(e.key) || (e.key === ' ' && e.target.closest('button'))) return
         if (answered.value) next()
         else if (e.key === '1') choose(0)
         else if (seconds.value) reveal()
         else if (['2','3'].includes(e.key)) choose(Number(e.key) - 1)
+        else return
+        if (e.key !== 'Tab') e.preventDefault()
       })
       try {
         const state = JSON.parse(localStorage.vocowl || '{}')
