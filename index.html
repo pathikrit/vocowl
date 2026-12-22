@@ -2,26 +2,30 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Vocowl</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
   <style>
-    [v-cloak] { display: none }
-    body, footer { background: #e0ffff; color: #202529 }
-    button { background: none; border: 0; color: inherit }
+    #app[v-cloak] { display: none }
+    body { background: #e0ffff; color: #202529 }
+    #app { height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+           padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left) }
+    button { background: none; border: 0; color: inherit; touch-action: manipulation }
     button:focus-visible { outline: 3px solid #007777; outline-offset: 4px }
+    header { padding: 1rem clamp(1rem, 2vw, 1.5rem) }
     header button { font-weight: 600; display: flex; gap: .7rem; align-items: center; min-height: 44px }
     header button:hover { color: #007777 }
     .menu { width: 21px; height: 16px; border-block: 2px solid; display: grid; align-items: center }
     .menu::after { content: ""; border-top: 2px solid }
     .help { width: 1.8rem; border: 2px solid; border-radius: 50%; font: bold 1.25rem/1.6rem monospace }
-    main { font-family: var(--bs-font-monospace); text-align: center; padding: 0 clamp(1rem, 9vw - 2rem, 7vw) 7rem }
+    main { overflow: auto; font-family: var(--bs-font-monospace); text-align: center; padding: 0 7vw }
     h1 { font-size: min(5rem, 10vw, 135vw / var(--letters, 12)); font-weight: 800; overflow-wrap: anywhere; margin: 1vh 0 7vh }
     .choice { display: block; text-align: left; font-size: clamp(1.25rem, 3vw, 2.65rem);
               line-height: 1.25; margin: 3.5vh 0; overflow-wrap: anywhere }
-    .choice:enabled:hover span, .prompt:hover, .picked { background: lightyellow }
+    .picked { background: lightyellow }
+    @media (hover: hover) { .choice:enabled:hover span, .prompt:hover { background: lightyellow } }
     .right { background: lightgreen; font-weight: bold }
     .choice:disabled span:not(.right) { color: #667577 }
     .wrong { text-decoration: line-through }
@@ -31,6 +35,36 @@
     dialog { width: min(90vw, 27rem); padding: 1.5rem; color: white; background: #293134; border: 0; border-radius: .75rem }
     dialog::backdrop { background: #101c2080 }
     #lists { margin: 0; height: 100dvh; max-height: none; width: min(87vw, 21rem); border-radius: 0 }
+    .tap { display: none }
+    @media (max-width: 600px), (max-height: 540px), (pointer: coarse) {
+      header { padding: .35rem 3vw }
+      button { min-height: 44px; min-width: 44px }
+      .btn-close { box-sizing: border-box; margin: -.75rem }
+      main { padding: 0 4vw }
+      .quiz { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; container-type: inline-size }
+      h1 { margin: 4dvh 0; font-size: min(4rem, 13vw, 158cqw / var(--letters, 12)) }
+      .choices { overflow: auto; overscroll-behavior: contain }
+      .choice { width: 100%; font-size: clamp(1.1rem, 5vw, 1.6rem); padding: 2dvh .25rem; margin: 0; line-height: 1.4 }
+      .choice + .choice { border-top: 1px solid #20252926 }
+      .actions { min-height: 4rem; display: flex; justify-content: center; align-items: center; gap: 1rem; margin: 1dvh 0 }
+      .mark-answer { font-size: 2.5rem }
+      .prompt { background: #202529; color: white; border-radius: .6rem; padding: .8rem 1.2rem; margin: 0; font-weight: 600 }
+      .prompt:hover, .prompt:active { background: #126260 }
+      .keyboard { display: none }
+      .tap { display: inline }
+      .progress { height: .55rem }
+      dialog { padding: 1.25rem; max-height: 90dvh; overscroll-behavior: contain }
+      #lists { padding-top: max(1.25rem, env(safe-area-inset-top)); padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+               padding-left: max(1.25rem, env(safe-area-inset-left)) }
+      @media (orientation: landscape) {
+        .quiz { grid-template: 1fr 1fr / 38% 1fr; gap: 0 4%; padding: 0 3vw }
+        h1 { font-size: min(3.5rem, 6vw, 58cqw / var(--letters, 12)); align-self: end; margin: 0 0 2dvh }
+        .choices { grid-area: 1 / 2 / 3 / 3 }
+        .choice { font-size: clamp(1rem, 2.3vw, 1.5rem); padding-block: 2.4dvh }
+        .actions { align-self: start; flex-wrap: wrap; gap: .5rem }
+        .prompt { padding-inline: .75rem }
+      }
+    }
     @media (prefers-reduced-motion: no-preference) {
       #lists[open] { transition: translate .25s }
       @starting-style { #lists[open] { translate: -100% } }
@@ -40,21 +74,28 @@
 <body>
   <p id="loading" class="text-center mt-5">Loading Vocowl…</p>
   <div id="app" v-cloak>
-    <header class="d-flex justify-content-between p-3 px-md-4">
+    <header class="d-flex justify-content-between">
       <button @click="$refs.drawer.showModal()" aria-label="Choose word list"><span class="menu"></span>{{ state.list }}</button>
       <button @click="$refs.help.showModal()" aria-label="How to play"><span class="help">?</span></button>
     </header>
-    <main v-if="card.word">
+    <main v-if="card.word" class="quiz">
       <h1 aria-live="polite" :style="{'--letters': card.word.length}">{{ card.word }}</h1>
-      <button v-for="(choice, i) in choices" class="choice" :disabled="answered" @click="choose(i)">
-        <span :class="answered && { right: i === card.answer, wrong: i > 0 && i !== card.answer, picked: i === card.pick }">
-          {{ i + 1 }}) {{ choice }}
-        </span>
-      </button>
-      <button v-if="seconds" class="prompt" @click="reveal">[showing choices in {{ seconds }} or press any key]</button>
-      <div v-if="answered" role="status">
-        <div class="mark-answer" :class="correct ? 'text-success' : 'text-danger'">{{ correct ? '✓' : '✗' }}</div>
-        <button class="prompt" @click="next">[press any key for next word]</button>
+      <div class="choices">
+        <button v-for="(choice, i) in choices" class="choice" :disabled="answered" @click="choose(i)">
+          <span :class="answered && { right: i === card.answer, wrong: i > 0 && i !== card.answer, picked: i === card.pick }">
+            {{ i + 1 }}) {{ choice }}
+          </span>
+        </button>
+      </div>
+      <div class="actions">
+        <div v-if="answered" role="status" class="mark-answer" :class="correct ? 'text-success' : 'text-danger'">{{ correct ? '✓' : '✗' }}</div>
+        <button v-if="seconds" class="prompt" @click="reveal">
+          <span class="keyboard">[showing choices in {{ seconds }} or press any key]</span>
+          <span class="tap">Show choices ({{ seconds }}s)</span>
+        </button>
+        <button v-else-if="answered" class="prompt" @click="next">
+          <span class="keyboard">[press any key for next word]</span><span class="tap">Next word →</span>
+        </button>
       </div>
     </main>
     <main v-else>
@@ -62,7 +103,7 @@
       <p>You've learned every word in {{ state.list }}.</p>
       <button class="btn btn-dark" @click="$refs.drawer.showModal()">Choose another list</button>
     </main>
-    <footer class="fixed-bottom text-center small fw-semibold pt-2">
+    <footer class="text-center small fw-semibold pt-2">
       <div v-if="!saved">Storage unavailable. Progress will only last this session.</div>
       {{ total.toFixed(2) }}% complete
       <div class="progress">
@@ -89,8 +130,8 @@
     <dialog ref="help" aria-label="How to play">
       <button class="btn-close btn-close-white float-end" aria-label="Close" @click="$refs.help.close()"></button>
       <h2>How to play</h2>
-      <p>Think of the meaning. Wait four seconds or press a key to reveal two definitions.</p>
-      <p>Click a choice or press <kbd>2</kbd> or <kbd>3</kbd>. Press <kbd>1</kbd> anytime to see the answer. Press any key to move on.</p>
+      <p>Think of the meaning. Tap “Show choices”, press a key, or wait four seconds to see two definitions.</p>
+      <p>Tap a choice or press <kbd>2</kbd> or <kbd>3</kbd>. Press <kbd>1</kbd> anytime to see the answer. Tap “Next word” or press any key to move on.</p>
       <p>Reach 3 points to learn a word. Right answers add a point, wrong answers subtract one, and “I don't know” resets it to zero.</p>
       <p>Switch lists at the top left. Progress is shared across lists and saved in this browser.</p>
     </dialog>
@@ -139,7 +180,7 @@
     const correct = computed(() => card.pick === card.answer)
     function next() {
       reveal()
-      window.scrollTo(0, 0)
+      document.querySelector('.quiz')?.scrollTo(0, 0)
       const entry = random(lists[state.list].filter(w => state.scores[w.word] !== 3))
       card.word = entry?.word
       if (!entry) return
@@ -153,6 +194,7 @@
       if (answered.value) return
       reveal()
       card.pick = i
+      Vue.nextTick(() => document.querySelector('.right')?.scrollIntoView({ block: 'nearest' }))
       const score = state.scores[card.word] ?? 0
       state.scores[card.word] = i === 0 ? 0 : Math.max(-1, score + (correct.value ? 1 : -1))
     }
