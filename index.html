@@ -174,7 +174,8 @@
       }
       document.addEventListener('keydown', e => {
         if (!card.value || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-        if (e.key.length !== 1 && e.key !== 'Enter') return
+        const arrow = e.key.startsWith('Arrow') && (seconds.value || answered.value)
+        if (e.key.length !== 1 && e.key !== 'Enter' && !arrow) return
         if (e.target.closest('button') && ['Enter', ' '].includes(e.key)) return
         e.preventDefault()
         if (answered.value) next()
