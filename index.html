@@ -118,7 +118,7 @@
     const loading = document.querySelector('#loading')
     window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
     const { createApp, reactive, ref, computed } = Vue
-    const names = ['GRE', 'High-frequency GRE', 'SAT I', 'SAT II', 'TOEFL', 'High-frequency TOEFL', 'Sample']
+    const names = ['GRE', 'High-frequency GRE', 'SAT I', 'SAT II', 'TOEFL', 'High-frequency TOEFL']
     const response = await fetch('dictionary.json').catch(() => null)
     if (!response?.ok) throw Error('Dictionary unavailable')
     const words = await response.json()
@@ -128,10 +128,10 @@
     const random = items => items[Math.floor(Math.random() * items.length)]
 
     const saved = ref(true)
-    const state = VueUse.useStorage('vocowl', { list: 'Sample', scores: {} }, undefined, {
+    const state = VueUse.useStorage('vocowl', { list: 'All', scores: {} }, undefined, {
       mergeDefaults: true, listenToStorageChanges: false, onError: () => saved.value = false
     }).value
-    if (!Object.hasOwn(lists, state.list)) state.list = 'Sample'
+    if (!Object.hasOwn(lists, state.list)) state.list = 'All'
     state.scores ??= {}
 
     const progress = computed(() => {
