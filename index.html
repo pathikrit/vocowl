@@ -23,8 +23,8 @@
               line-height: 1.25; margin: 3.5vh 0; overflow-wrap: anywhere }
     .choice:enabled:hover span, .prompt:hover, .picked { background: lightyellow }
     .right { background: lightgreen; font-weight: bold }
+    .choice:disabled span:not(.right) { color: #667577 }
     .wrong { text-decoration: line-through }
-    .wrong, .muted { color: #667577 }
     .prompt { margin-top: 3vh; font-size: clamp(.95rem, 1.6vw, 1.3rem) }
     .mark-answer { font: bold 4rem/1 sans-serif }
     .progress { background: #263236; height: .85rem; margin-top: .5rem; border-radius: 0 }
@@ -41,15 +41,17 @@
   <p id="loading" class="text-center mt-5">Loading Vocowl…</p>
   <div id="app" v-cloak>
     <header class="d-flex justify-content-between p-3 px-md-4">
-      <button @click="$refs.drawer.showModal()" aria-label="Choose word list"><span class="menu"></span>{{ list }}</button>
+      <button @click="$refs.drawer.showModal()" aria-label="Choose word list"><span class="menu"></span>{{ state.list }}</button>
       <button @click="$refs.help.showModal()" aria-label="How to play"><span class="help">?</span></button>
     </header>
-    <main v-if="card">
+    <main v-if="card.word">
       <h1 aria-live="polite" :style="{'--letters': card.word.length}">{{ card.word }}</h1>
       <button v-for="(choice, i) in choices" class="choice" :disabled="answered" @click="choose(i)">
-        <span :class="feedback(i)">{{ i + 1 }}) {{ choice }}</span>
+        <span :class="answered && { right: i === card.answer, wrong: i > 0 && i !== card.answer, picked: i === card.pick }">
+          {{ i + 1 }}) {{ choice }}
+        </span>
       </button>
-      <button v-if="seconds" class="prompt" @click="reveal">[showing choices in {{ seconds }} or press any key]</button>
+      <button v-if="card.seconds" class="prompt" @click="reveal">[showing choices in {{ card.seconds }} or press any key]</button>
       <div v-if="answered" role="status">
         <div class="mark-answer" :class="correct ? 'text-success' : 'text-danger'">{{ correct ? '✓' : '✗' }}</div>
         <button class="prompt" @click="next">[press any key for next word]</button>
@@ -57,15 +59,15 @@
     </main>
     <main v-else>
       <h1>Well done!</h1>
-      <p>You've learned every word in {{ list }}.</p>
+      <p>You've learned every word in {{ state.list }}.</p>
       <button class="btn btn-dark" @click="$refs.drawer.showModal()">Choose another list</button>
     </main>
     <footer class="fixed-bottom text-center small fw-semibold pt-2">
       <div v-if="!saved">Storage unavailable. Progress will only last this session.</div>
-      {{ progress.total.toFixed(2) }}% complete
+      {{ total.toFixed(2) }}% complete
       <div class="progress">
-        <div v-for="(percent, i) in progress.parts" class="progress-bar" :class="colors[i]"
-             :style="{width: percent + '%'}" :title="labels[i] + ' · ' + percent.toFixed(2) + '%'"></div>
+        <div v-for="{ label, color, percent } in progress" class="progress-bar" :class="color"
+             :style="{ width: `${percent}%` }" :title="`${label} · ${percent.toFixed(2)}%`"></div>
       </div>
     </footer>
     <dialog id="lists" ref="drawer" aria-label="Word lists" @click.self="$refs.drawer.close()">
@@ -74,13 +76,13 @@
       <p class="mt-4">Choose word list</p>
       <div class="list-group mb-4">
         <button v-for="(words, name) in lists" class="list-group-item list-group-item-action"
-                :class="{active: name === list}" @click="list = name; next(); $refs.drawer.close()">
+                :class="{active: name === state.list}" @click="state.list = name; next(); $refs.drawer.close()">
           <span class="float-end">{{ words.length.toLocaleString() }}</span>{{ name }}
         </button>
       </div>
-      <p v-for="(label, i) in labels" class="mb-1">
-        <span class="badge me-2" :class="colors[i]">&nbsp;</span>{{ label }}
-        <span class="float-end">{{ progress.counts[i] }}</span>
+      <p v-for="{ label, color, count } in progress" class="mb-1">
+        <span class="badge me-2" :class="color">&nbsp;</span>{{ label }}
+        <span class="float-end">{{ count }}</span>
       </p>
       <button class="btn btn-outline-light mt-4" @click="reset">Reset all progress</button>
     </dialog>
@@ -98,100 +100,91 @@
   <script type="module">
     const loading = document.querySelector('#loading')
     window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
-    const { createApp, ref, computed, watch } = Vue
+    const { createApp, reactive, ref, computed, watch } = Vue
     const names = ['GRE', 'High-frequency GRE', 'SAT I', 'SAT II', 'TOEFL', 'High-frequency TOEFL', 'Sample']
-    const lists = Object.fromEntries([...names, 'All'].map(name => [name, []]))
     const response = await fetch('old/_dictionary/words.csv').catch(() => null)
     if (!response?.ok) throw Error('Dictionary unavailable')
+    const lists = Object.fromEntries([...names, 'All'].map(name => [name, []]))
     for (const line of (await response.text()).trim().split(/\r?\n/)) {
       const [word, ...fields] = line.split(',')
-      const [type, definition] = fields.splice(-2)
-      const entry = { word, type, definition: definition.replaceAll('$', ',') }
+      const entry = { word, type: fields.at(-2), definition: fields.at(-1).replaceAll('$', ',') }
       lists.All.push(entry)
-      fields.forEach((flag, i) => { if (flag) lists[names[i]].push(entry) })
+      names.forEach((name, i) => { if (fields[i]) lists[name].push(entry) })
     }
+    const byType = Object.groupBy(lists.All, w => w.type)
+    const random = items => items[Math.floor(Math.random() * items.length)]
 
-    const byType = Object.groupBy(lists.All, word => word.type)
-    function setup() {
-      const saved = ref(true), scores = ref({}), list = ref('Sample')
-      const card = ref(), answers = ref([]), seconds = ref(0), pick = ref(null)
-      const answered = computed(() => pick.value !== null)
-      const correct = computed(() => answers.value[pick.value] === card.value.definition)
-      const choices = computed(() => seconds.value ? answers.value.slice(0, 1) : answers.value)
-      const labels = ['Incorrect', 'Learning', 'In progress', 'Learned']
-      const colors = ['bg-danger', 'bg-warning', 'bg-primary', 'bg-success']
-      const progress = computed(() => {
-        const counts = [0, 0, 0, 0], parts = [0, 0, 0, 0]
-        const words = lists[list.value]
-        for (const { word } of words) {
-          const score = scores.value[word]
-          if (!Number.isInteger(score)) continue
-          const group = score > 1 ? score : score + 1 // 1 and 2 are both in progress
-          counts[group]++
-          parts[group] += 20 * (score + 2) / words.length
-        }
-        return { counts, parts, total: parts.reduce((a, b) => a + b) }
-      })
+    const saved = ref(true)
+    let previous
+    try { previous = JSON.parse(localStorage.getItem('vocowl')) }
+    catch { saved.value = false }
+    const list = Object.hasOwn(lists, previous?.list) ? previous.list : 'Sample'
+    const state = reactive({ list, scores: previous?.scores ?? {} })
+    watch(state, () => {
+      try { localStorage.setItem('vocowl', JSON.stringify(state)) }
+      catch { saved.value = false }
+    })
 
-      watch([list, scores], () => {
-        try { localStorage.vocowl = JSON.stringify({ list: list.value, scores: scores.value }) }
-        catch { saved.value = false }
-      }, { deep: true })
-      const random = words => words[Math.floor(Math.random() * words.length)]
-      let timer
-      function reveal() { clearInterval(timer); seconds.value = 0 }
-      function next() {
-        reveal()
-        window.scrollTo(0, 0)
-        pick.value = null
-        card.value = random(lists[list.value].filter(w => scores.value[w.word] !== 3))
-        if (!card.value) return
-        const { type, definition } = card.value
-        const other = random(byType[type].filter(w => w.definition !== definition))
-        const pair = [definition, other.definition]
-        answers.value = ["I don't know...", ...(Math.random() < .5 ? pair : pair.reverse())]
-        seconds.value = 4
-        timer = setInterval(() => { if (--seconds.value === 0) clearInterval(timer) }, 1000)
-      }
-      function choose(i) {
-        if (answered.value) return
-        reveal()
-        pick.value = i
-        const word = card.value.word
-        const score = scores.value[word] ?? 0
-        scores.value[word] = i === 0 ? 0 : Math.max(-1, score + (correct.value ? 1 : -1))
-      }
-      function feedback(i) {
-        if (!answered.value) return
-        if (answers.value[i] === card.value.definition) return 'right'
-        return [i ? 'wrong' : 'muted', { picked: i === pick.value }]
-      }
-      function reset() {
-        if (!confirm('Clear your progress across all word lists?')) return
-        scores.value = {}
-        next()
-        document.querySelector('#lists').close()
-      }
-      document.addEventListener('keydown', e => {
-        if (!card.value || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
-        if (['Escape', 'Enter'].includes(e.key) || (e.key === ' ' && e.target.closest('button'))) return
-        if (answered.value) next()
-        else if (e.key === '1') choose(0)
-        else if (seconds.value) reveal()
-        else if (['2','3'].includes(e.key)) choose(Number(e.key) - 1)
-        else return
-        if (e.key !== 'Tab') e.preventDefault()
-      })
-      try {
-        const state = JSON.parse(localStorage.vocowl || '{}')
-        if (Object.hasOwn(lists, state.list)) list.value = state.list
-        scores.value = state.scores ?? {}
-      } catch { saved.value = false }
+    const progress = computed(() => {
+      const words = lists[state.list]
+      const groups = Object.groupBy(words, w => state.scores[w.word])
+      const [missed, skipped, one, two, learned] = [-1, 0, 1, 2, 3].map(s => groups[s]?.length ?? 0)
+      const bar = (label, color, count, points) => ({ label, color, count, percent: 20 * points / words.length })
+      return [
+        bar('Incorrect', 'bg-danger', missed, missed),
+        bar('Learning', 'bg-warning', skipped, 2 * skipped),
+        bar('In progress', 'bg-primary', one + two, 3 * one + 4 * two),
+        bar('Learned', 'bg-success', learned, 5 * learned)
+      ]
+    })
+    const total = computed(() => progress.value.reduce((sum, bar) => sum + bar.percent, 0))
+
+    const card = reactive({})
+    const choices = computed(() => card.seconds ? [card.choices[0]] : card.choices)
+    const answered = computed(() => card.pick != null)
+    const correct = computed(() => card.pick === card.answer)
+    let timer
+    function reveal() { clearInterval(timer); card.seconds = 0 }
+    function next() {
+      reveal()
+      window.scrollTo(0, 0)
+      const entry = random(lists[state.list].filter(w => state.scores[w.word] !== 3))
+      card.word = entry?.word
+      if (!entry) return
+      const other = random(byType[entry.type].filter(w => w.definition !== entry.definition))
+      card.pick = null
+      card.answer = Math.random() < .5 ? 1 : 2
+      card.choices = ["I don't know...", other.definition].toSpliced(card.answer, 0, entry.definition)
+      card.seconds = 4
+      timer = setInterval(() => { if (--card.seconds === 0) clearInterval(timer) }, 1000)
+    }
+    function choose(i) {
+      if (answered.value) return
+      reveal()
+      card.pick = i
+      const score = state.scores[card.word] ?? 0
+      state.scores[card.word] = i === 0 ? 0 : Math.max(-1, score + (correct.value ? 1 : -1))
+    }
+    function reset() {
+      if (!confirm('Clear your progress across all word lists?')) return
+      state.scores = {}
       next()
-      return { lists, list, card, choices, answered, correct, seconds, labels, colors,
-               saved, progress, reveal, next, choose, feedback, reset }
+      document.querySelector('#lists').close()
     }
-    createApp({ setup }).mount('#app')
+    document.addEventListener('keydown', e => {
+      const { key, target, repeat, ctrlKey, metaKey, altKey } = e
+      if (!card.word || document.querySelector('dialog[open]') || repeat || ctrlKey || metaKey || altKey) return
+      if (['Escape', 'Enter'].includes(key) || (key === ' ' && target.closest('button'))) return
+      if (answered.value) next()
+      else if (key === '1') choose(0)
+      else if (card.seconds) reveal()
+      else if (['2', '3'].includes(key)) choose(Number(key) - 1)
+      else return
+      if (key !== 'Tab') e.preventDefault()
+    })
+    next()
+    const app = { lists, state, saved, progress, total, card, choices, answered, correct, reveal, next, choose, reset }
+    createApp({ setup: () => app }).mount('#app')
     loading.remove()
   </script>
 </body>
