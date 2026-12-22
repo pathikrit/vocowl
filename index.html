@@ -103,16 +103,12 @@
     window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
     const { createApp, reactive, ref, computed } = Vue
     const names = ['GRE', 'High-frequency GRE', 'SAT I', 'SAT II', 'TOEFL', 'High-frequency TOEFL', 'Sample']
-    const response = await fetch('old/_dictionary/words.csv').catch(() => null)
+    const response = await fetch('dictionary.json').catch(() => null)
     if (!response?.ok) throw Error('Dictionary unavailable')
-    const lists = Object.fromEntries([...names, 'All'].map(name => [name, []]))
-    for (const line of (await response.text()).trim().split(/\r?\n/)) {
-      const [word, ...fields] = line.split(',')
-      const entry = { word, type: fields.at(-2), definition: fields.at(-1).replaceAll('$', ',') }
-      lists.All.push(entry)
-      names.forEach((name, i) => { if (fields[i]) lists[name].push(entry) })
-    }
-    const byType = Object.groupBy(lists.All, w => w.type)
+    const words = await response.json()
+    const lists = Object.fromEntries(names.map(name => [name, words.filter(w => w.lists.includes(name))]))
+    lists.All = words
+    const byType = Object.groupBy(words, w => w.type)
     const random = items => items[Math.floor(Math.random() * items.length)]
 
     const saved = ref(true)
