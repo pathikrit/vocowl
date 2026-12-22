@@ -1,175 +1,197 @@
-<!DOCTYPE html>
-<html language="en">
-  <head>
-    <meta charset="utf-8"/>
-    <meta name="description" content="the intelligent vocabulary builder"/>
-    <meta name="keywords" content="vocabulary,english,sat2,sat1,gre,toefl,vocab,satI,satII"/>
-    <meta name="google-site-verification" content="EaOAupp3KuP8PYT0JWc9uGzk3Olm8im-9c_ihYKjruE" />
-    <meta property="fb:admins" content="7933606"/>
-    <meta name="application-name" content="vocowl"/>
-    <meta name="author" content="Pathikrit Bhowmick"/>
-
-    <title>vocowl</title>
-
-    <link href="http://netdna.bootstrapcdn.com/bootswatch/2.3.2/cyborg/bootstrap.min.css" rel="stylesheet">
-    <link href="http://cdnjs.cloudflare.com/ajax/libs/font-awesome/3.2.0/css/font-awesome.min.css" rel="stylesheet">
-    <link href="http://cdnjs.cloudflare.com/ajax/libs/intro.js/0.4.0/introjs.min.css" rel="stylesheet">
-    <link href="style.css" type="text/css" rel="stylesheet">
-
-    <script>
-      (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-        (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-          m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-      })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
-      ga('create', 'UA-42001818-1', 'vocowl.com');
-      ga('send', 'pageview');
-    </script>
-  </head>
-
-  <body ng-controller="VocowlCtrl">
-    <div class="config" ng-cloak>
-      <article>
-        <header>
-          <h1>
-            vocowl
-            <a href="" ng-click="user.settings.mute = !user.settings.mute; pronounce()" ng-init="user.settings.mute = false"
-               rel="tooltip" data-toggle="tooltip" title="Toggle Sound" data-placement="right">
-              <i ng-class="user.settings.mute ? 'icon-volume-off' : 'icon-volume-up'"></i>
-            </a>
-          </h1>
-        </header>
-
-        <p>Choose word list:</p>
-
-        <div class="btn-group" ng-model="user.settings.currentDic" ng-init="user.settings.currentDic = 'sample'" bs-buttons-radio data-intro='Choose your word list here. We have hand-picked words in vocowl by parsing questions that have shown up in GRE, TOEFL, SAT I and SAT II examinations in the past 10 years.' data-step='7'>
-          <button type="button" class="btn" value="Top-500 TOEFL" ng-disabled="!paid()">Top-500 TOEFL</button>
-          <button type="button" class="btn" value="TOEFL"  ng-disabled="!paid()">TOEFL</button><br/>
-          <button type="button" class="btn" value="SAT I" ng-disabled="!paid()">SAT I</button>
-          <button type="button" class="btn" value="SAT II" ng-disabled="!paid()">SAT II</button><br/>
-          <button type="button" class="btn" value="Top-1000 GRE" ng-disabled="!paid()">Top-1000 GRE</button>
-          <button type="button" class="btn" value="GRE" ng-disabled="!paid()">GRE</button><br/>
-          <button type="button" class="btn" value="sample">Sample</button>
-          <button type="button" class="btn" value="full" ng-disabled="!paid()">All</button>
-        </div>
-
-        <p ng-hide="paid()">a sample 50-word list is available for free. for the full list of words, please login and buy vocowl+ for $10</p>
-
-        <footer>
-          <h5 ng-show="authenticated()">{{user.email}}</h5>
-          <h1>
-            <a class="btn btn-danger" ng-hide="authenticated()" href="" ng-click="login()">Login</a>
-            <a class="btn" ng-show="authenticated()" href="" ng-click="logout()">Logout</a>
-            <a class="btn btn-success" ng-show="!paid()" href="" ng-click="charge()">Buy Vocowl+</a>
-            <br/><br/>
-            <a href="" rel="tooltip" data-toggle="tooltip" title="Help" ng-click="walkthrough()" data-intro='Congratulations! You are now ready to use vocowl! You can retake this tour anytime by clicking here. Please do not forget to leave feedbacks and share vocowl with your friends!' data-step='8' data-position='top'><i class="icon-question"></i></a>
-            <a href="mailto:pathikritbhowmick@msn.com?sqs_title=Contact Us" rel="tooltip" data-toggle="tooltip" title="Contact Us"><i class="icon-envelope"></i></a>
-            <a href="" ng-click="reset()" ng-enabled="user.words && user.words.length > 0" rel="tooltip" data-toggle="tooltip" title="Reset Progress"><i class="icon-trash"></i></a>
-            <a id="love" rel="tooltip" data-toggle="popover, tooltip" href="" data-placement="top" title="Share Vocowl"><i class="icon-heart"></i></a>
-          </h1>
-        </footer>
-      </article>
-    </div>
-    <div class="meny-arrow"></div>
-    <div class="main">
-      <div id="finished" ng-show="state === 'finish'" ng-cloak>
-        <p><b>Congratulations, you have finished the {{user.settings.currentDic}} word list!</b></p>
-        <img ng-src="{{state === 'finish' ? owlImage : ''}}" height="271" width="271">
-        <p>To learn more words, <span ng-hide="user.settings.currentDic === 'full'">you can <a href="" ng-click="showSidebar()">choose</a> another word lists
-        or </span><a href="" ng-click="reset()">reset</a> to start over.</p>
-
-        <div id="share">
-          <div class="addthis_toolbox addthis_default_style">
-            <a class="addthis_button_facebook_like" fb:like:layout="button_count"></a>
-            <a class="addthis_button_tweet"></a>
-            <a class="addthis_button_google_plusone" g:plusone:size="medium"></a>
-            <a class="addthis_button_linkedin_counter"></a>&nbsp;
-          </div>
-        </div>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vocowl</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <style>
+    [v-cloak] { display: none }
+    body, footer { background: #e0ffff; color: #202529 }
+    button { background: none; border: 0; color: inherit }
+    button:focus-visible { outline: 3px solid #007777; outline-offset: 4px }
+    header button { font-weight: 600; display: flex; gap: .7rem; align-items: center; min-height: 44px }
+    header button:hover { color: #007777 }
+    .menu { width: 21px; height: 16px; border-block: 2px solid; display: grid; align-items: center }
+    .menu::after { content: ""; border-top: 2px solid }
+    .help { width: 1.8rem; border: 2px solid; border-radius: 50%; font: bold 1.25rem/1.6rem monospace }
+    main { font-family: var(--bs-font-monospace); text-align: center; padding: 0 clamp(1rem, 9vw - 2rem, 7vw) 7rem }
+    h1 { font-size: min(5rem, 10vw, 135vw / var(--letters, 12)); font-weight: 800; overflow-wrap: anywhere; margin: 1vh 0 7vh }
+    .choice { display: block; text-align: left; font-size: clamp(1.25rem, 3vw, 2.65rem);
+              line-height: 1.25; margin: 3.5vh 0; overflow-wrap: anywhere }
+    .choice:enabled:hover span, .prompt:hover, .picked { background: lightyellow }
+    .right { background: lightgreen; font-weight: bold }
+    .wrong { text-decoration: line-through }
+    .wrong, .muted { color: #667577 }
+    .prompt { margin-top: 3vh; font-size: clamp(.95rem, 1.6vw, 1.3rem) }
+    .mark-answer { font: bold 4rem/1 sans-serif }
+    .progress { background: #263236; height: .85rem; margin-top: .5rem; border-radius: 0 }
+    dialog { width: min(90vw, 27rem); padding: 1.5rem; color: white; background: #293134; border: 0; border-radius: .75rem }
+    dialog::backdrop { background: #101c2080 }
+    #lists { margin: 0; height: 100dvh; max-height: none; width: min(87vw, 21rem); border-radius: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      #lists[open] { transition: translate .25s }
+      @starting-style { #lists[open] { translate: -100% } }
+    }
+  </style>
+</head>
+<body>
+  <p id="loading" class="text-center mt-5">Loading Vocowl…</p>
+  <div id="app" v-cloak>
+    <header class="d-flex justify-content-between p-3 px-md-4">
+      <button @click="$refs.drawer.showModal()" aria-label="Choose word list"><span class="menu"></span>{{ list }}</button>
+      <button @click="$refs.help.showModal()" aria-label="How to play"><span class="help">?</span></button>
+    </header>
+    <main v-if="card">
+      <h1 aria-live="polite" :style="{'--letters': card.word.length}">{{ card.word }}</h1>
+      <button v-for="(choice, i) in choices" class="choice" :disabled="answered" @click="choose(i)">
+        <span :class="feedback(i)">{{ i + 1 }}) {{ choice }}</span>
+      </button>
+      <button v-if="seconds" class="prompt" @click="reveal">[showing choices in {{ seconds }} or press any key]</button>
+      <div v-if="answered" role="status">
+        <div class="mark-answer" :class="correct ? 'text-success' : 'text-danger'">{{ correct ? '✓' : '✗' }}</div>
+        <button class="prompt" @click="next">[press any key for next word]</button>
       </div>
-
-      <div id="introModal" class="modal hide fade" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
-        <div class="modal-header">
-          <button type="button" class="close" data-dismiss="modal" aria-hidden="true">×</button>
-          <h3>welcome to vocowl</h3>
-        </div>
-        <div class="modal-body">
-          <p>
-            we have curated a list of the top-5000 most frequent and challenging words that have appeared in the <em>GRE</em>, <em>SAT</em> and <em>TOEFL</em> exams in the past 10 years
-            and designed a smart vocabulary building system that intelligently generates questions based on your recent responses
-          </p>
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-primary" data-dismiss="modal" ng-click="walkthrough()">show me how to use vocowl</button>
-          <button class="btn" data-dismiss="modal" aria-hidden="true">okay!</button>
-        </div>
+    </main>
+    <main v-else>
+      <h1>Well done!</h1>
+      <p>You've learned every word in {{ list }}.</p>
+      <button class="btn btn-dark" @click="$refs.drawer.showModal()">Choose another list</button>
+    </main>
+    <footer class="fixed-bottom text-center small fw-semibold pt-2">
+      <div v-if="!saved">Storage unavailable. Progress will only last this session.</div>
+      {{ progress.total.toFixed(2) }}% complete
+      <div class="progress">
+        <div v-for="(percent, i) in progress.parts" class="progress-bar" :class="colors[i]"
+             :style="{width: percent + '%'}" :title="labels[i] + ' · ' + percent.toFixed(2) + '%'"></div>
       </div>
-
-      <a id="welcomeLaunch" href="#introModal" class="hover" href="" role="button" data-toggle="modal"><i class="icon-question icon-4x"></i></a>
-
-      <div id="flashcard" ng-init="state = 'loading'" ng-cloak ng-show="state === 'firstShow' || state === 'fullShow' || state === 'answer'">
-        <span id="word" ng-click="pronounce()" ng-class="user.settings.mute ? '' : 'hover'" data-intro='This is the word you are learning. You can click on it to repeat the pronunciation.' data-step='1'>{{challenge.word}}</span>
-        <div style="display: none">
-          <button id="fullShowBtn" ng-click="state = 'fullShow'"></button>
-          <audio id="pronouncer" ng-src="{{challenge.word ? audioUrl() : ''}}"></audio>
-          <audio id="correctSound" src="correct.mp3"></audio>
-          <audio id="incorrectSound" src="incorrect.mp3"></audio>
-        </div>
-        <ol id="choices" data-intro="Your choices show up here. The 2nd and 3rd choices show up after a delay to give you time to think. You can either click 'I don't know' right away or hit any key to immediately show all choices." data-step='2'>
-          <li><span id="c1" ng-click="choose(1)" ng-class="choiceClass(1)" ng-show="showChoices(1)" data-intro='Click here (or press 1) if you do not know the word.' data-step='3'>1) {{challenge.c1}}</span></li>
-          <li><span id="c2" ng-click="choose(2)" ng-class="choiceClass(2)" ng-show="showChoices(2)" data-intro='Click here (or press 2) if you think this is the definition of the word. Based on your recent responses we intelligently prepare the next flashcard.' data-step='4'>2) {{challenge.c2}}</span></li>
-          <li><span id="c3" ng-click="choose(3)" ng-class="choiceClass(3)" ng-show="showChoices(3)" data-intro='Click here (or press 3) if you think this is the definition of the word. You may have to get a word right multiple times before we are sure you know it and we stop showing it again.' data-step='5'>3) {{challenge.c3}}</span></li>
-        </ol>
-
-        <div id="tally" ng-show="state === 'firstShow' || state === 'answer'">
-          <span id="check" ng-show="state === 'answer' && correctChoice()">✓</span>
-          <span id="cross" ng-show="state === 'answer' && !correctChoice()">✗</span>
-          <p>
-            <span ng-click="state = 'fullShow'" class="hover" ng-show="state === 'firstShow'">[showing choices in <span id="countdown"></span> or press any key]</span>
-            <span ng-click="next()" class="hover" ng-show="state === 'answer'" id="next">[press any key for next word]</span>
-          </p>
-        </div>
+    </footer>
+    <dialog id="lists" ref="drawer" aria-label="Word lists" @click.self="$refs.drawer.close()">
+      <button class="btn-close btn-close-white float-end" aria-label="Close" @click="$refs.drawer.close()"></button>
+      <h2>vocowl</h2>
+      <p class="mt-4">Choose word list</p>
+      <div class="list-group mb-4">
+        <button v-for="(words, name) in lists" class="list-group-item list-group-item-action"
+                :class="{active: name === list}" @click="list = name; next(); $refs.drawer.close()">
+          <span class="float-end">{{ words.length.toLocaleString() }}</span>{{ name }}
+        </button>
       </div>
+      <p v-for="(label, i) in labels" class="mb-1">
+        <span class="badge me-2" :class="colors[i]">&nbsp;</span>{{ label }}
+        <span class="float-end">{{ progress.counts[i] }}</span>
+      </p>
+      <button class="btn btn-outline-light mt-4" @click="reset">Reset all progress</button>
+    </dialog>
+    <dialog ref="help" aria-label="How to play">
+      <button class="btn-close btn-close-white float-end" aria-label="Close" @click="$refs.help.close()"></button>
+      <h2>How to play</h2>
+      <p>Think of the meaning. Wait four seconds or press a key to reveal two definitions.</p>
+      <p>Click a choice or press <kbd>2</kbd> or <kbd>3</kbd>. Press <kbd>1</kbd> anytime to see the answer. Press any key to move on.</p>
+      <p>Reach 3 points to learn a word. Right answers add a point, wrong answers subtract one, and “I don't know” resets it to zero.</p>
+      <p>Switch lists at the top left. Progress is shared across lists and saved in this browser.</p>
+    </dialog>
+  </div>
+  <script src="https://cdn.jsdelivr.net/npm/vue@3.5.13/dist/vue.global.prod.js"
+          integrity="sha384-W/1Fp/LgAYO/oTn9Gs+PbeWuMuq1eQCnUMPCeg8POmMYchhzxctjEqtbiCIxDOON" crossorigin="anonymous"></script>
+  <script type="module">
+    const loading = document.querySelector('#loading')
+    window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
+    const { createApp, ref, computed, watch } = Vue
+    const names = ['GRE', 'Top 1000 GRE', 'SAT I', 'SAT II', 'TOEFL', 'Top 500 TOEFL', 'Sample']
+    const lists = Object.fromEntries([...names, 'All'].map(name => [name, []]))
+    const response = await fetch('old/_dictionary/words.csv').catch(() => null)
+    if (!response?.ok) throw Error('Dictionary unavailable')
+    for (const line of (await response.text()).trim().split(/\r?\n/)) {
+      const [word, ...fields] = line.split(',')
+      const entry = { word, definition: fields.pop().replaceAll('$', ','), type: fields.pop() }
+      lists.All.push(entry)
+      fields.forEach((flag, i) => { if (flag) lists[names[i]].push(entry) })
+    }
 
-      <div id="progressbar" ng-show="state !== 'loading'" data-intro='Track your progress here.' data-step='6' data-position='top'>
-        <span id="total">{{progress('total')}}% complete</span>
-        <div class="progress" ng-cloak>
-          <div class="bar"             ng-style="{'width': progress('progress') + '%'}"  rel="tooltip" data-toggle="tooltip" bs-tooltip="progress('progress') + '% in progress :-\\'"></div>
-          <div class="bar bar-success" ng-style="{'width': progress('correct') + '%'}"   rel="tooltip" data-toggle="tooltip" bs-tooltip="progress('correct') + '% learned :-)'"></div>
-          <div class="bar bar-warning" ng-style="{'width': progress('dunno') + '%'}"     rel="tooltip" data-toggle="tooltip" bs-tooltip="progress('dunno') + '% learning :-|'"></div>
-          <div class="bar bar-danger"  ng-style="{'width': progress('incorrect') + '%'}" rel="tooltip" data-toggle="tooltip" bs-tooltip="progress('incorrect') + '% incorrect :-('"></div>
-        </div>
-      </div>
+    const byType = Object.groupBy(lists.All, word => word.type)
+    function setup() {
+      const saved = ref(true), scores = ref({}), list = ref('Sample')
+      const card = ref(), answers = ref([]), seconds = ref(0), pick = ref(null)
+      const answered = computed(() => pick.value !== null)
+      const correct = computed(() => answers.value[pick.value] === card.value.definition)
+      const choices = computed(() => seconds.value ? answers.value.slice(0, 1) : answers.value)
+      const labels = ['Incorrect', 'Learning', 'In progress', 'Learned']
+      const colors = ['bg-danger', 'bg-warning', 'bg-primary', 'bg-success']
+      const progress = computed(() => {
+        const counts = [0, 0, 0, 0], parts = [0, 0, 0, 0]
+        const words = lists[list.value]
+        for (const { word } of words) {
+          const score = scores.value[word]
+          if (!Number.isInteger(score)) continue
+          const group = score > 1 ? score : score + 1 // 1 and 2 are both in progress
+          counts[group]++
+          parts[group] += 20 * (score + 2) / words.length
+        }
+        return { counts, parts, total: parts.reduce((a, b) => a + b) }
+      })
 
-      <div class="loading" ng-show="state === 'loading'"><i class="icon-spinner icon-spin icon-4x"></i></div>
-    </div>
-
-    <!---------------------------------------------------------------------------------------------------------------->
-    <script src="http://cdnjs.cloudflare.com/ajax/libs/jquery/2.0.2/jquery.min.js"></script>
-    <script src="http://cdnjs.cloudflare.com/ajax/libs/angular.js/1.1.5/angular.min.js"></script>
-    <script src="http://cdnjs.cloudflare.com/ajax/libs/twitter-bootstrap/2.3.1/js/bootstrap.min.js"></script>
-    <script src="http://cdnjs.cloudflare.com/ajax/libs/angular-strap/0.7.2/angular-strap.min.js"></script>
-    <script src="http://cdn.firebase.com/v0/firebase.js"></script>
-    <script src="http://cdn.firebase.com/v0/firebase-auth-client.js"></script>
-    <script src="http://cdnjs.cloudflare.com/ajax/libs/angularFire/0.1.0/angularfire.min.js"></script>
-    <script src="http://cdn.jsdelivr.net/meny/1.2/meny.min.js"></script>
-    <script src="http://cdnjs.cloudflare.com/ajax/libs/jquery-countdown/1.6.1/jquery.countdown.min.js"></script>
-    <script src="app.js" defer></script>
-    <script src="https://login.persona.org/include.js"></script>
-    <script src="http://api.webshell.io/sdk/js?key=177e5f601d1826f250ebae3c31f388ec"></script>
-    <script src="http://cdnjs.cloudflare.com/ajax/libs/intro.js/0.4.0/intro.min.js"></script>
-    <script defer>
-      // TODO: Make sharing work (http://support.addthis.com/customer/portal/articles/381263-addthis-client-api)
-     setTimeout(function() {
-       $.getScript('https://checkout.stripe.com/v2/checkout.js');
-       $.getScript('https://squaresend.com/squaresend.js');
-       //TODO:       $.getScript('http://api.webshell.io/sdk/js?key=177e5f601d1826f250ebae3c31f388ec');
-       $.getScript('https://s7.addthis.com/js/300/addthis_widget.js#pubid=ra-51b93bef4bd3bd5b&domready=1', function() {
-          var addthis_config = {data_ga_tracker: 'UA-42001818-1' };
-          var addthis_share = {url: 'vocowl.com', title: 'Vocowl', description: 'Vocowl is awesome!'};
-          addthis.init();
-          $('.addthis_toolbox').append('<iframe src="http://ghbtns.com/github-btn.html?user=pathikrit&repo=vocowl&type=watch&count=true" allowtransparency="true" frameborder="0" scrolling="0" width="152px" height="30px"></iframe>');
-       });
-     }, 8025);   // lazy load share buttons after 8 seconds?
-    </script>
-  </body>
+      watch([list, scores], () => {
+        try { localStorage.vocowl = JSON.stringify({ list: list.value, scores: scores.value }) }
+        catch { saved.value = false }
+      }, { deep: true })
+      const random = words => words[Math.floor(Math.random() * words.length)]
+      let timer
+      function reveal() { clearInterval(timer); seconds.value = 0 }
+      function next() {
+        reveal()
+        window.scrollTo(0, 0)
+        pick.value = null
+        card.value = random(lists[list.value].filter(w => scores.value[w.word] !== 3))
+        if (!card.value) return
+        const { type, definition } = card.value
+        const other = random(byType[type].filter(w => w.definition !== definition))
+        const pair = [definition, other.definition]
+        answers.value = ["I don't know...", ...(Math.random() < .5 ? pair : pair.reverse())]
+        seconds.value = 4
+        timer = setInterval(() => { if (--seconds.value === 0) clearInterval(timer) }, 1000)
+      }
+      function choose(i) {
+        if (answered.value) return
+        reveal()
+        pick.value = i
+        const word = card.value.word
+        const score = scores.value[word] ?? 0
+        scores.value[word] = i === 0 ? 0 : Math.max(-1, score + (correct.value ? 1 : -1))
+      }
+      function feedback(i) {
+        if (!answered.value) return
+        if (answers.value[i] === card.value.definition) return 'right'
+        return [i ? 'wrong' : 'muted', { picked: i === pick.value }]
+      }
+      function reset() {
+        if (!confirm('Clear your progress across all word lists?')) return
+        scores.value = {}
+        next()
+        document.querySelector('#lists').close()
+      }
+      document.addEventListener('keydown', e => {
+        if (!card.value || document.querySelector('dialog[open]') || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+        if (e.key.length !== 1 && e.key !== 'Enter') return
+        if (e.target.closest('button') && ['Enter', ' '].includes(e.key)) return
+        e.preventDefault()
+        if (answered.value) next()
+        else if (e.key === '1') choose(0)
+        else if (seconds.value) reveal()
+        else if (['2','3'].includes(e.key)) choose(Number(e.key) - 1)
+      })
+      try {
+        const state = JSON.parse(localStorage.vocowl || '{}')
+        if (Object.hasOwn(lists, state.list)) list.value = state.list
+        scores.value = state.scores ?? {}
+      } catch { saved.value = false }
+      next()
+      return { lists, list, card, choices, answered, correct, seconds, labels, colors,
+               saved, progress, reveal, next, choose, feedback, reset }
+    }
+    createApp({ setup }).mount('#app')
+    loading.remove()
+  </script>
+</body>
 </html>
