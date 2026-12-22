@@ -99,13 +99,14 @@
     const loading = document.querySelector('#loading')
     window.addEventListener('error', () => loading.textContent = 'Could not load Vocowl. Check your connection and reload.')
     const { createApp, ref, computed, watch } = Vue
-    const names = ['GRE', 'Top 1000 GRE', 'SAT I', 'SAT II', 'TOEFL', 'Top 500 TOEFL', 'Sample']
+    const names = ['GRE', 'High-frequency GRE', 'SAT I', 'SAT II', 'TOEFL', 'High-frequency TOEFL', 'Sample']
     const lists = Object.fromEntries([...names, 'All'].map(name => [name, []]))
     const response = await fetch('old/_dictionary/words.csv').catch(() => null)
     if (!response?.ok) throw Error('Dictionary unavailable')
     for (const line of (await response.text()).trim().split(/\r?\n/)) {
       const [word, ...fields] = line.split(',')
-      const entry = { word, definition: fields.pop().replaceAll('$', ','), type: fields.pop() }
+      const [type, definition] = fields.splice(-2)
+      const entry = { word, type, definition: definition.replaceAll('$', ',') }
       lists.All.push(entry)
       fields.forEach((flag, i) => { if (flag) lists[names[i]].push(entry) })
     }
