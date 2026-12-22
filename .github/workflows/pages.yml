@@ -5,29 +5,38 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   pages: write
-  id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
+concurrency: pages
 
 jobs:
-  deploy:
+  publish:
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - name: Prepare static site
-        run: |
-          mkdir -p site/old/_dictionary
-          cp index.html site/
-          cp old/_dictionary/words.csv site/old/_dictionary/
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/checkout@v7
         with:
+          ref: gh-pages
           path: site
-      - uses: actions/deploy-pages@v5
-        id: deploy
+      - name: Update the Pages branch
+        working-directory: site
+        run: |
+          git rm -r --ignore-unmatch README.md _dictionary app.coffee app.js correct.mp3 incorrect.mp3 style.css
+          mkdir -p old/_dictionary
+          cp ../index.html .
+          cp ../old/_dictionary/words.csv old/_dictionary/
+          touch .nojekyll
+          git add index.html old/_dictionary/words.csv .nojekyll
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish ${GITHUB_SHA}"
+            git push origin HEAD:gh-pages
+          fi
+      # GitHub does not automatically build Pages for pushes made by GITHUB_TOKEN.
+      - name: Build the site from gh-pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
