@@ -22,21 +22,23 @@ jobs:
           path: site
       - name: Update the Pages branch
         working-directory: site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git rm -r --ignore-unmatch README.md _dictionary app.coffee app.js correct.mp3 incorrect.mp3 style.css
           mkdir -p old/_dictionary
           cp ../index.html .
           cp ../old/_dictionary/words.csv old/_dictionary/
           touch .nojekyll
           git add index.html old/_dictionary/words.csv .nojekyll
+          if git diff --cached --quiet; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if ! git diff --cached --quiet; then
-            git commit -m "Publish ${GITHUB_SHA}"
-            git push origin HEAD:gh-pages
+          git commit -m "Publish ${GITHUB_SHA}"
+          git push origin HEAD:gh-pages
+
+          # Request a build only if the push didn't trigger one.
+          builds="repos/$GITHUB_REPOSITORY/pages/builds"
+          sleep 10
+          if [ "$(gh api "$builds/latest" --jq .commit)" != "$(git rev-parse HEAD)" ]; then
+            gh api --method POST "$builds"
           fi
-      # GitHub does not automatically build Pages for pushes made by GITHUB_TOKEN.
-      - name: Build the site from gh-pages
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
